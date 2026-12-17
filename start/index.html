@@ -1,20 +1,325 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시작판</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>가격 프로그램 시작</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body { margin: 0; font-family: -apple-system, "Malgun Gothic", sans-serif; background: #ffffff; color: #222222; }
-  main { max-width: 420px; margin: 0 auto; padding: 32px 20px; text-align: left; }
-  h1 { font-size: 20px; margin: 0 0 8px; }
-  p { font-size: 15px; color: #666666; margin: 0; }
+:root {
+  --bg:var(--tg-theme-bg-color,#fff);
+  --ink:var(--tg-theme-text-color,#182535);
+  --hint:var(--tg-theme-hint-color,#667488);
+  --soft:var(--tg-theme-secondary-bg-color,#f2f5f8);
+  --accent:var(--tg-theme-button-color,#1977cb);
+  --on-accent:var(--tg-theme-button-text-color,#fff);
+  --line:color-mix(in srgb,var(--hint) 30%,var(--bg));
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;color:var(--ink);background:var(--soft);font:14px/1.45 system-ui,"맑은 고딕",sans-serif;word-break:keep-all}
+main,#invalid {max-width:456px;margin:auto;padding:18px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg)}
+@media (min-width:490px) {main,#invalid {margin:20px auto;border-radius:16px}}
+h1 {margin:0;font-size:18px;font-weight:700;letter-spacing:-.5px}
+h2 {margin:14px 0 5px;font-size:12px;font-weight:600;color:var(--hint)}
+p {margin:0}
+#summary,.note,.tip,.count {font-size:12px;color:var(--hint)}
+#summary {margin-top:3px;overflow-wrap:anywhere}
+button,select,input {font:inherit;color:inherit;accent-color:var(--accent)}
+button,select,input[type=checkbox],label {cursor:pointer}
+button {padding:0;text-align:left;border:0;background:none}
+:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:3px}
+#tracks,#suffixes {grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px}
+.choice,.setting,.fold {display:flex;align-items:center;gap:4px;font-size:13px}
+.choice {min-width:0;min-height:32px;gap:1px}
+.choice label {display:flex;align-items:center;flex:1;gap:6px;min-width:0;min-height:32px;overflow-wrap:anywhere}
+input[type=checkbox] {flex:none;width:16px;height:16px;margin:0}
+.new {color:#BA7517;font-weight:600}
+.help {display:grid;place-items:center;color:var(--hint);width:24px;height:28px;flex:none;align-self:flex-start}
+.help::before {content:"?";font-size:11px;font-weight:600;line-height:14px;text-align:center;width:14px;height:14px;border:1px solid currentColor;border-radius:50%}
+.help[aria-expanded=true] {color:var(--accent)}
+.tip {background:var(--soft);color:var(--ink);border-radius:8px;padding:8px 10px;margin:2px 0 4px;grid-column:1/-1}
+.setting {margin:5px 0;min-height:34px}
+.setting .help {align-self:center}
+.setting input,.setting select {
+  margin-left:auto;width:44%;min-width:120px;height:34px;padding:4px 9px;background:var(--soft);
+  border:1px solid var(--line);border-radius:8px;font-size:14px
+}
+input::placeholder {color:var(--hint)}
+.group {margin-top:6px;border:1px solid #cad3dc;border-color:var(--line);border-radius:10px}
+.fold {width:100%;padding:10px 12px;gap:10px;font-weight:600}
+.fold::after {content:"";width:6px;height:6px;border:solid var(--hint);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.fold[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+.count {margin-left:auto;font-weight:400}
+.group .grid {padding:6px 10px 9px;border-top:1px solid var(--line)}
+#fixed {margin:12px 0 3px}
+#go {width:100%;min-height:44px;text-align:center;border-radius:10px;margin-top:13px;font-size:15px;font-weight:650;color:var(--on-accent);background:var(--accent)}
+#go:active {opacity:.85}
+#msg {margin-top:6px;text-align:center;font-size:13px;color:var(--tg-theme-destructive-text-color,#d84343)}
+@media(max-width:375px) {
+  main {padding-left:12px;padding-right:12px}
+  .grid {column-gap:8px}
+  .choice {font-size:12px}
+  .choice label {gap:4px}
+  .help {width:21px}
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>가격 프로그램 시작판</h1>
-  <p>준비 중입니다. 다음 버전부터 이 자리에 시작판이 열립니다.</p>
+<p id="invalid">시작판 정보를 읽지 못했습니다 — 텔레그램에 시작을 다시 보내 주세요</p>
+<main hidden>
+  <h1>가격 프로그램 시작</h1>
+  <p id="summary" aria-live="polite"></p>
+  <h2>트렉</h2>
+  <div class="grid" id="tracks"></div>
+  <h2>설정</h2>
+  <div id="settings"></div>
+  <h2>자주 바꾸는 기능</h2>
+  <div class="grid" id="frequent"></div>
+  <h2>기능 묶음</h2>
+  <div id="groups"></div>
+  <p class="note" id="fixed"></p>
+  <p class="note"><span class="new">주황</span> = 1.1.11.24 이후 새 기능</p>
+  <button id="go" type="button">시작</button>
+  <p id="msg" role="alert"></p>
 </main>
+<script id="table" type="application/json">
+{
+  "자주 바꾸는 기능": [
+    {"name":"알림줄이기","label":"알림 줄이기","help":"필수 알림과 세트 시작·끝 요약만 받고 진행률과 단계 알림은 로그에서 확인","new":true},
+    {"name":"트렉별바로올리기","label":"트렉별 바로 올리기","help":"한 트렉 계산이 끝나면 그 트렉 ESM 가격을 바로 올리고 다음 트렉 계산은 계속","new":true},
+    {"name":"가정용아껴쓰기","label":"유동 트래픽 아껴 쓰기","help":"고정 주소를 다 쓴 뒤에만 유동 트래픽을 꼭 봐야 하는 화면에. 하루 300MB·세트 100MB","new":true},
+    {"name":"마켓묶어보기","label":"마켓 묶어 보기","help":"한 트렉 안에서 G마켓을 모두 본 뒤 옥션을 모두 봄","new":true},
+    {"name":"집중확인","label":"집중 확인","help":"쉬는 동안 ③번 창이 경쟁 붙은 행만 다나와로 자주 다시 봄","new":false},
+    {"name":"창최소화","label":"창 최소화","help":"가격 확인 창을 작업 표시줄에 내려서 엶","new":false},
+    {"name":"바닥알림","label":"바닥 알림","help":"계산 금액이 판매가능최저가의 1% 안이면 알림","new":false}
+  ],
+  "트래픽": [
+    {"name":"산주소","label":"트래픽","help":"산 고정 주소로 판매처·막힌 다나와를 엶","new":false},
+    {"name":"가정용","label":"유동 트래픽","help":"고정 주소가 모두 쉴 때만 유동 주소로 엶","new":true},
+    {"name":"가정용보고","label":"유동 트래픽 잔량 보고","help":"시작·세트 끝·1GB마다 남은 양 알림","new":true},
+    {"name":"주소다쓰고멈춤","label":"트래픽 다 쓰고 멈춤","help":"남은 고정 주소를 다 써 본 뒤에만 그 사이트를 멈춤","new":true},
+    {"name":"막힌주소넘기기","label":"막힌 주소 넘기기","help":"막힌 주소는 그 사이트에서 4시간 쉬고 다음 주소로","new":false},
+    {"name":"데이터한도","label":"하루 한도","help":"고정 주소 하루 한도를 넘으면 그날은 회사 인터넷만","new":true},
+    {"name":"딸린것막기","label":"다른 회사 것 막기","help":"판매처 화면의 광고·분석 요청을 안 보내 트래픽 절약","new":true}
+  ],
+  "확인 방법": [
+    {"name":"번호바꿔보기","label":"번호 바꿔 보기","help":"다나와로 연 탭 주소의 상품번호만 바꿔 할인가 확인","new":true},
+    {"name":"할인낮으면경유","label":"할인 낮으면 경유","help":"번호 바꿔 본 할인이 지난번보다 4%p 넘게 낮으면 다나와 경유로 다시","new":true},
+    {"name":"다나와화면값","label":"다나와 화면값","help":"다나와 타고 들어간 G마켓 화면 값이 진짜, 로딩창은 막힐 때만","new":false},
+    {"name":"할인율바로잡기","label":"할인율 바로잡기","help":"다나와가 새 가격을 반영한 게 확실하면 그 할인율로 고침","new":false},
+    {"name":"다나와표시","label":"다나와 표시 바로 열기","help":"다나와에서 온 표시가 보이면 검색 화면을 안 기다리고 상품 화면을 엶","new":false},
+    {"name":"옥션미리","label":"옥션 미리 띄우기","help":"한 행에 옥션도 봐야 하면 옥션 탭을 미리 띄움","new":false}
+  ],
+  "11번가": [
+    {"name":"11번가회사","label":"회사 인터넷 먼저","help":"11번가 손님 화면을 회사 인터넷 크롬부터","new":false},
+    {"name":"11번가따로칸","label":"따로 칸 한 번 더","help":"못 읽으면 크롬 새 칸 하나만 산 주소로 한 번 더","new":false},
+    {"name":"11번가인증다시","label":"인증 다시 요청","help":"번호가 3분 안에 안 오면 화면을 새로 열어 3번까지 다시 요청","new":true},
+    {"name":"인증상자","label":"인증 상자","help":"마켓별 숫자 단추판 상자와 답장 칸으로 인증번호 받기","new":true}
+  ]
+}
+</script>
+<script>
+"use strict";
+const app = window.Telegram?.WebApp;
+const byId = id => document.getElementById(id);
+const table = JSON.parse(byId("table").textContent);
+const params = new URLSearchParams(location.hash.slice(1));
+
+function readState() {
+  const encoded = params.get("s");
+  if (!encoded || !/^[a-zA-Z0-9_-]+$/.test(encoded)) return;
+  const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  const s = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes));
+  const validSuffixes = a => Array.isArray(a) && a.every(x => typeof x === "string" && /^[a-z0-9]+$/.test(x));
+  if (typeof s.id !== "string" || !s.id || typeof s.v !== "string" ||
+      !Array.isArray(s.tracks) || s.tracks.length !== 3 ||
+      !s.tracks.every(([k,n,b]) => ["AH","AQ","AX"].includes(k) && typeof n === "string" && typeof b === "boolean") ||
+      !validSuffixes(s.suffixes.on) || !validSuffixes(s.suffixes.options) ||
+      !Number.isInteger(s.minutes) || s.minutes < 0 || s.minutes > 1440 ||
+      !Number.isInteger(s.windows) || !Number.isInteger(s.wmax) || s.wmax > 100 || s.windows < 1 || s.windows > s.wmax ||
+      (s.row !== null && (!Number.isInteger(s.row) || s.row < 2)) ||
+      !s.sw || typeof s.sw !== "object" || Array.isArray(s.sw) ||
+      !Object.values(s.sw).every(x => typeof x === "boolean") ||
+      !Number.isInteger(s.fixed) || !Array.isArray(s.fixed_off)) return;
+  return s;
+}
+
+function element(tag, parent, text, className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  if (parent) parent.append(el);
+  return el;
+}
+
+let activeHelp, activeGroup;
+function closeHelp() {
+  if (!activeHelp) return;
+  activeHelp.button.setAttribute("aria-expanded", "false");
+  activeHelp.tip.remove();
+  activeHelp = null;
+}
+function closeGroup() {
+  if (!activeGroup) return;
+  activeGroup.firstElementChild.setAttribute("aria-expanded", "false");
+  activeGroup.lastElementChild.hidden = true;
+  activeGroup = null;
+}
+document.addEventListener("click", event => {
+  if (activeGroup && !activeGroup.contains(event.target)) closeGroup();
+  if (!event.target.closest(".help, .tip")) closeHelp();
+}, true);
+
+function help(row, label, description) {
+  const button = element("button", row, "", "help");
+  button.setAttribute("aria-label", label + " 설명");
+  button.setAttribute("aria-expanded", "false");
+  button.onclick = () => {
+    const again = activeHelp?.button === button;
+    closeHelp();
+    if (again) return;
+    // 2·3칸짜리 줄에서 나란히 있던 항목이 밀리지 않게 마지막 칸 다음에 넣습니다.
+    let end = row;
+    if (row.classList.contains("choice")) {
+      while (end.nextElementSibling && end.nextElementSibling.offsetTop === row.offsetTop) end = end.nextElementSibling;
+    }
+    const tip = element("div", null, description, "tip");
+    end.after(tip);
+    button.setAttribute("aria-expanded", "true");
+    activeHelp = {button, tip};
+  };
+}
+
+function choice(parent, key, label, checked, description, fresh) {
+  const row = element("div", parent, "", "choice");
+  const text = element("label", row);
+  const input = element("input", text);
+  input.type = "checkbox";
+  input.checked = checked;
+  input.value = key;
+  element("span", text, label, fresh ? "new" : "");
+  if (description) help(row, label, description);
+  return input;
+}
+function setting(id, name, description, options) {
+  const row = element("div", byId("settings"), "", "setting");
+  element("label", row, name).htmlFor = id;
+  help(row, name, description);
+  const input = element(options ? "select" : "input", row);
+  input.id = id;
+  if (options) {
+    for (const [value, label] of options) input.add(new Option(label, value));
+  } else {
+    input.autocomplete = "off";
+    input.spellcheck = false;
+  }
+  return input;
+}
+
+function render(s) {
+  const tracks = s.tracks.map(([key, name, on]) =>
+    choice(byId("tracks"), key, name, on, (key === "AX" ? "" : "옥션·G마켓 ") + name + "(" + key + " 칸)"));
+  const extra = setting("extra", "끝글자", "최근 끝글자를 고르거나 영문 소문자와 숫자로 새로 적으세요. 여러 개는 쉼표로 나눕니다.");
+  extra.placeholder = "새 끝글자";
+  extra.autocapitalize = "none";
+  const suffixGrid = element("div", byId("settings"), "", "grid");
+  suffixGrid.id = "suffixes";
+  const suffixes = [...new Set([...s.suffixes.options, ...s.suffixes.on])].map(
+    x => choice(suffixGrid, x, x, s.suffixes.on.includes(x)));
+  const times = new Set(Array.from({length:13}, (_,i) => i * 5));
+  times.add(s.minutes);
+  const minutes = setting("minutes", "쉬는 시간",
+    "세트가 끝나고 다음 세트까지 쉬는 시간. 0분이면 바로 다음 세트(집중 확인은 쉬는 동안만 돎)",
+    [...times].sort((a,b) => a-b).map(n => [n, n === 0 ? "0분 (바로)" : n + "분"]));
+  minutes.value = s.minutes;
+  const windows = setting("windows", "실행 창 수", "다나와 읽기 창과 할인율 확인 줄 수",
+    Array.from({length:s.wmax}, (_,i) => [i+1, String(i+1)]));
+  windows.value = s.windows;
+  const row = setting("row", "마지막 행", "시트에서 몇 번째 줄까지 볼지. 157이면 2행~157행");
+  row.inputMode = "numeric";
+  row.placeholder = "157";
+  row.value = s.row ?? "";
+
+  const switches = [];
+  const counters = [];
+  for (const [group, items] of Object.entries(table)) {
+    let grid = byId("frequent");
+    const visible = items.filter(item => Object.hasOwn(s.sw, item.name));
+    if (!visible.length) continue;
+    if (group !== "자주 바꾸는 기능") {
+      const container = element("div", byId("groups"), "", "group");
+      const head = element("button", container, group, "fold");
+      head.setAttribute("aria-expanded", "false");
+      const count = element("span", head, "", "count");
+      grid = element("div", container, "", "grid");
+      grid.hidden = true;
+      head.onclick = () => {
+        const open = grid.hidden;
+        closeHelp();
+        closeGroup();
+        if (open) {
+          grid.hidden = false;
+          head.setAttribute("aria-expanded", "true");
+          activeGroup = container;
+        }
+      };
+      counters.push(() => {
+        const off = grid.querySelectorAll("input:not(:checked)").length;
+        count.textContent = off ? "꺼 둔 것 " + off : "모두 켜짐";
+      });
+    }
+    for (const item of visible) switches.push(choice(grid, item.name, item.label, s.sw[item.name], item.help, item.new));
+  }
+  byId("fixed").textContent = "항상 켜 둔 기본 기능 " + s.fixed + "개 — 탭 정리·안 쓰면 끄기·로그인 복사 등" +
+    (s.fixed_off.length ? " (꺼 둔 것: " + s.fixed_off.join(", ") + ")" : "");
+  const selected = inputs => inputs.filter(i => i.checked).map(i => i.value);
+  function values() {
+    const added = extra.value.trim() ? extra.value.split(",").map(x => x.trim()) : [];
+    return {id:s.id, tracks:selected(tracks), suffixes:[...new Set([...selected(suffixes), ...added])],
+      minutes:Number(minutes.value), windows:Number(windows.value), row:Number(row.value),
+      sw:Object.fromEntries(switches.map(input => [input.value, input.checked]))};
+  }
+  const error = text => { byId("msg").textContent = text; };
+  function update() {
+    const data = values();
+    const names = s.tracks.filter(([key]) => data.tracks.includes(key)).map(([,name]) => name);
+    byId("summary").textContent = (names.join("·") || "트렉 없음") + " · 끝글자 " +
+      (data.suffixes.join(",") || "없음") + " · 쉬는 " + minutes.value + "분 · 창 " + windows.value + " · 마지막 행 " + (row.value || "?");
+    counters.forEach(count => count());
+    error("");
+  }
+  document.querySelector("main").addEventListener("input", update);
+  update();
+  byId("go").onclick = () => {
+    const data = values();
+    if (!data.tracks.length) return error("트렉을 하나 이상 골라 주세요.");
+    if (!data.suffixes.length || !data.suffixes.every(s => /^[a-z0-9]+$/.test(s)))
+      return error("끝글자를 골라 주세요. 새 끝글자는 영문 소문자와 숫자로 적어 주세요.");
+    if (!/^\d+$/.test(row.value.trim()) || !Number.isSafeInteger(data.row) || data.row < 2)
+      return error("마지막 행에 2 이상 숫자를 적어 주세요.");
+    const json = JSON.stringify(data);
+    if (new TextEncoder().encode(json).length > 4096) return error("끝글자가 너무 깁니다. 길이를 줄여 주세요.");
+    if (typeof app?.sendData === "function" && app.platform !== "unknown") {
+      try { app.sendData(json); return; } catch {}
+    }
+    error("텔레그램에서 [🟢 시작판 열기]로 열어 주세요");
+  };
+  byId("invalid").hidden = true;
+  document.querySelector("main").hidden = false;
+}
+try {
+  const state = readState();
+  if (state) render(state);
+} catch {
+  byId("invalid").hidden = false;
+  document.querySelector("main").hidden = true;
+}
+app?.ready?.();
+app?.expand?.();
+</script>
 </body>
 </html>
