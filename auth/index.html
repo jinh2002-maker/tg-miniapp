@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>인증번호 넣기</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+  --paper:#f2f5fa; --key:#fff; --ink:#16273e; --hint:#506480; --accent:#116cca;
+  --line:#d8e1ef; --tint:#dfedff; --alert:#b32632;
+  --gap:clamp(7px,1.55dvh,13px);
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --paper:#101924; --key:#202e40; --ink:#edf4ff; --hint:#a9bad2; --accent:#62adff;
+    --line:#35495f; --tint:#203c5e; --alert:#ff98a3;
+  }
+}
+* {box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+[hidden] {display:none!important}
+body {
+  margin:0; background:var(--tg-theme-secondary-bg-color,var(--paper));
+  color:var(--tg-theme-text-color,var(--ink));
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"맑은 고딕",sans-serif;
+  word-break:keep-all; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  padding:max(8px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom));
+}
+main {max-width:420px; margin:auto; padding-top:clamp(0px,4dvh - 18px,22px)}
+header, #clock, button {display:flex; align-items:center; justify-content:center}
+header {justify-content:space-between; gap:6px; margin-bottom:clamp(12px,3.6dvh,30px)}
+h1 {margin:0; font-size:clamp(15px,4.8vw,20px); letter-spacing:-.03em}
+#clock {
+  gap:5px; flex:none; border-radius:20px; padding:6px 11px; font-size:16px; font-weight:650;
+  font-variant-numeric:tabular-nums; background:var(--tint); color:var(--accent);
+}
+svg {width:1.1em; height:1.1em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+#slots {display:flex; gap:clamp(4px,1.7vw,8px); position:relative; cursor:text}
+#slots span {
+  flex:1; display:grid; place-items:center; min-width:0; height:clamp(44px,9dvh,68px);
+  font-size:20px; border-radius:12px; background:var(--tg-theme-bg-color,var(--key));
+  border:1px solid var(--line); color:var(--tg-theme-hint-color,var(--hint));
+}
+#slots .filled {color:var(--tg-theme-text-color,var(--ink))}
+#slots .next {border:2px solid var(--tg-theme-button-color,var(--accent)); color:var(--tg-theme-button-color,var(--accent))}
+#number {
+  position:absolute; inset:0; width:100%; height:100%; border:0; opacity:0; font-size:18px;
+  user-select:text; -webkit-user-select:text; caret-color:transparent;
+}
+#notice {font-size:13px; text-align:center; min-height:1.4em; margin:clamp(8px,2dvh,18px) 0; color:var(--tg-theme-hint-color,var(--hint))}
+#notice.error, #clock.urgent {color:var(--tg-theme-destructive-text-color,var(--alert))}
+#pad {display:grid; grid-template-columns:repeat(3,1fr); gap:var(--gap)}
+button {
+  height:clamp(64px,14dvh,92px); border:none; border-radius:16px;
+  font-family:inherit; font-size:30px; line-height:1; font-weight:500;
+  color:inherit; background:var(--tg-theme-bg-color,var(--key)); box-shadow:0 2px 2px #10284912;
+  cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none;
+}
+button:active {transform:scale(.96); filter:brightness(.88)}
+#erase {background:transparent; box-shadow:none; font-size:25px}
+#confirm {font-size:20px; font-weight:700; background:var(--tg-theme-button-color,#146dce); color:var(--tg-theme-button-text-color,#fff)}
+#missing {margin:30vh auto 0; text-align:center}
+@media (max-height:480px) {
+  header {margin-bottom:8px}
+  #notice {font-size:12px; margin:6px 0}
+}
+</style>
+</head>
+<body>
+<p id="missing" hidden>텔레그램의 [🔢 인증번호 넣기]로 열어 주세요</p>
+<main hidden>
+  <header>
+    <h1></h1>
+    <div id="clock" role="timer" aria-label="남은 시간">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+      <span id="left"></span>
+    </div>
+  </header>
+  <label id="slots">
+    <input id="number" type="tel" inputmode="numeric" autocomplete="one-time-code" aria-label="인증번호" enterkeyhint="done">
+  </label>
+  <p id="notice" role="status"></p>
+  <div id="pad">
+    <button>1</button><button>2</button><button>3</button>
+    <button>4</button><button>5</button><button>6</button>
+    <button>7</button><button>8</button><button>9</button>
+    <button id="erase" aria-label="한 자리 지우기">⌫</button><button>0</button><button id="confirm">확인</button>
+  </div>
+</main>
+<script>
+"use strict";
+const app = window.Telegram?.WebApp;
+const get = id => document.getElementById(id);
+
+function readPanel() {
+  const encoded = new URLSearchParams(location.hash.slice(1)).get("a");
+  if (!encoded || !/^[a-zA-Z0-9_-]+$/.test(encoded)) return;
+  try {
+    const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    const p = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes));
+    if (typeof p.id === "string" && /^[0-9a-f]{8}$/.test(p.id) && typeof p.m === "string" && p.m.trim() &&
+        Number.isInteger(p.at) && Number.isInteger(p.of) && p.at > 0 && p.at <= p.of &&
+        Number.isSafeInteger(p.exp) && p.len === 6) return p;
+  } catch {}
+}
+
+function openPad({id, m, at, of, exp, len}) {
+  document.querySelector("h1").textContent = m + " 인증번호 (" + at + "/" + of + "번째)";
+  document.querySelector("main").hidden = false;
+  const input = get("number"), slots = get("slots"), notice = get("notice");
+  const hint = "위 칸을 누르면 붙여넣기와 자판 입력도 됩니다";
+  const expired = "시간이 지났습니다 — 텔레그램의 새 상자를 쓰세요";
+  let sent = false;
+  function show(message) {
+    notice.textContent = message;
+    notice.classList.toggle("error", message !== hint);
+  }
+  function tick() {
+    const left = Math.max(0, exp - Math.floor(Date.now()/1000));
+    get("left").textContent = Math.floor(left/60) + ":" + String(left%60).padStart(2,"0");
+    get("clock").classList.toggle("urgent", left <= 30);
+    if (!left) show(expired);
+    return left;
+  }
+  function display(value) {
+    const digits = value.replace(/\D/g, "").slice(0, 8);
+    input.value = digits;
+    const count = Math.max(len, digits.length);
+    while (slots.childElementCount > count + 1) slots.lastElementChild.remove();
+    while (slots.childElementCount < count + 1) slots.append(document.createElement("span"));
+    slots.querySelectorAll("span").forEach((dot, i) => {
+      dot.textContent = i < digits.length ? "●" : "○";
+      dot.className = i < digits.length ? "filled" : i === digits.length ? "next" : "";
+    });
+    if (tick()) show(hint);
+  }
+  function press(button) {
+    if (sent) return;
+    try { app?.HapticFeedback?.impactOccurred("light"); } catch {}
+    if (!tick()) return;
+    if (button.id === "erase") return display(input.value.slice(0, -1));
+    if (button.id !== "confirm") return display(input.value + button.textContent);
+    const code = input.value;
+    if (code.length < 4) return show("숫자를 더 눌러 주세요");
+    if (typeof app?.sendData === "function" && app.platform !== "unknown") {
+      sent = true;
+      try {
+        app.sendData(JSON.stringify({t:"auth", id, code}));
+        return;
+      } catch { sent = false; }
+    }
+    show(get("missing").textContent);
+  }
+  input.addEventListener("input", () => display(input.value));
+  input.addEventListener("focus", () => input.setSelectionRange(input.value.length, input.value.length));
+  for (const button of document.querySelectorAll("#pad button")) {
+    button.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      press(button);
+    });
+    // 터치 뒤의 클릭은 같은 누름이므로 처리하지 않고, 자판은 키로만 받습니다.
+    button.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat) press(button);
+    });
+  }
+  display("");
+  const timer = setInterval(() => { if (!tick()) clearInterval(timer); }, 1000);
+}
+
+const panel = readPanel();
+if (panel) openPad(panel);
+else get("missing").hidden = false;
+app?.ready?.();
+app?.expand?.();
+</script>
+</body>
+</html>
