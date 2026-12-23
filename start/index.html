@@ -99,8 +99,14 @@ input::placeholder {color:var(--hint)}
     {"name":"바닥알림","label":"바닥 알림","help":"계산 금액이 판매가능최저가의 1% 안이면 알림","new":false}
   ],
   "트래픽": [
+    {"name":"가정용자동확인","label":"가정용 남은 양 자동 확인","help":"데이터임펄스에서 5분 이상 간격으로 확인하고 그 뒤 이 PC에서 쓴 만큼 뺌","new":true},
+    {"name":"가정용남은맞추기","label":"가정용 남은 양 맞추기","help":"가정용남은 4.12처럼 보내면 남은 양을 맞춘 뒤 이 PC에서 쓴 만큼 뺌","new":true},
+    {"name":"다나와휴대폰회선","label":"다나와 휴대폰 회선","help":"고정 주소도 막히면 가정용보다 먼저 휴대폰 회선으로 다나와만 읽음","new":true},
+    {"name":"다나와늘휴대폰","label":"다나와 늘 휴대폰","help":"다나와 휴대폰 회선을 켜면 처음부터 그 회선으로 읽고, 하루 사용량에 맞춰 절약","new":true},
     {"name":"다나와가정용","label":"다나와 가정용","help":"고정 주소도 막히면 다나와에만 유동 주소를 사용. 끄면 다른 브라우저로 확인한 뒤 쉼","new":true},
     {"name":"그대로화면건너뜀","label":"그대로인 화면 건너뜀","help":"유동 주소로 도는 빠른 세트에서 1등 값이 3번 그대로인 화면은 건너뜀","new":true},
+    {"name":"회사IP자동변경","label":"회사 IP 자동 변경","help":"다나와가 막히면 공유기를 통해 회사 IP를 새로 받음. 회사 인터넷이 잠깐 끊김","new":true},
+    {"name":"등록IP자동변경","label":"등록 IP 자동 변경","help":"회사의 새 주소를 네이버와 11번가 API 센터에 등록하고 기억한 예전 주소만 지움","new":true},
     {"name":"산주소","label":"트래픽","help":"산 고정 주소로 판매처·막힌 다나와를 엶","new":false},
     {"name":"가정용","label":"유동 트래픽","help":"고정 주소가 모두 쉴 때만 유동 주소로 엶","new":true},
     {"name":"가정용보고","label":"유동 트래픽 잔량 보고","help":"시작·세트 끝·1GB마다 남은 양 알림","new":true},
@@ -129,6 +135,7 @@ input::placeholder {color:var(--hint)}
     {"name":"11번가번호다시넣기","label":"번호 다시 넣기","help":"상품번호가 다 들어가지 않으면 칸 상태를 기록하고 한 번 더 넣기","new":true},
     {"name":"11번가회사","label":"회사 인터넷 먼저","help":"11번가 손님 화면을 회사 인터넷 크롬부터","new":false},
     {"name":"11번가따로칸","label":"따로 칸 한 번 더","help":"못 읽으면 크롬 새 칸 하나만 산 주소로 한 번 더","new":false},
+    {"name":"11번가직접로그인","label":"직접 로그인 확인","help":"인증 재요청이 거절되면 알리고 기다리는 동안 직접 로그인하면 이어서 진행","new":true},
     {"name":"11번가인증다시","label":"인증 다시 요청","help":"번호가 3분 안에 안 오면 화면을 새로 열어 3번까지 다시 요청","new":true},
     {"name":"인증상자","label":"인증 상자","help":"마켓별 숫자 단추판 상자와 답장 칸으로 인증번호 받기","new":true},
     {"name":"인증숫자판","label":"휴대폰 숫자판","help":"인증번호 넣기를 눌러 휴대폰에서 숫자를 모은 뒤 확인을 눌러 보내기","new":true},
@@ -150,6 +157,11 @@ function readState() {
   const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
   const s = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes));
+  if (!s.sw && Array.isArray(s.swx) && s.swx.length === 2) {
+    const [most, others] = s.swx;
+    if ((most !== 0 && most !== 1) || !Array.isArray(others)) return;
+    s.sw = Object.fromEntries(Object.values(table).flat().map(({name}) => [name, others.includes(name) !== (most === 1)]));
+  }
   const validSuffixes = a => Array.isArray(a) && a.every(x => typeof x === "string" && /^[a-z0-9]+$/.test(x));
   if (typeof s.id !== "string" || !s.id || typeof s.v !== "string" ||
       !Array.isArray(s.tracks) || s.tracks.length !== 3 ||
